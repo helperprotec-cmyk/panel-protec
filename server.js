@@ -1,5 +1,6 @@
 // ============================================
 // 🛡️ PANEL PROTEC - EKYYXPLOIT EDITION
+// Manajemen Bot WhatsApp dengan Proteksi
 // ============================================
 
 const express = require('express');
@@ -16,14 +17,14 @@ const app = express();
 const server = require('http').createServer(app);
 const io = socketIo(server);
 
-// Konfigurasi
+// ============ KONFIGURASI ============
 const PORT = process.env.PORT || 3000;
 const SESSIONS_DIR = './auth';
 const USERS_FILE = './users.json';
 
 fs.ensureDirSync(SESSIONS_DIR);
 
-// Auth
+// ============ USER AUTH ============
 let users = {};
 if (fs.existsSync(USERS_FILE)) {
     users = fs.readJsonSync(USERS_FILE);
@@ -36,6 +37,7 @@ if (fs.existsSync(USERS_FILE)) {
     fs.writeJsonSync(USERS_FILE, users);
 }
 
+// ============ MIDDLEWARE ============
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static('public'));
@@ -55,7 +57,7 @@ function isAuth(req, res, next) {
     }
 }
 
-// Bot Manager
+// ============ BOT MANAGER ============
 class BotManager {
     constructor() {
         this.bots = {};
@@ -165,7 +167,7 @@ class BotManager {
 
 const botManager = new BotManager();
 
-// API Routes
+// ============ API ROUTES ============
 app.post('/api/login', async (req, res) => {
     const { username, password } = req.body;
     if (!username || !password) return res.status(400).json({ error: 'Username dan password wajib!' });
@@ -235,7 +237,18 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
+// ============ ERROR HANDLER ============
+process.on('uncaughtException', (err) => {
+    console.log('❌ Uncaught Exception:', err);
+});
+
+process.on('unhandledRejection', (err) => {
+    console.log('❌ Unhandled Rejection:', err);
+});
+
+// ============ START SERVER ============
 server.listen(PORT, () => {
     console.log(`🛡️ PANEL PROTEC running on http://localhost:${PORT}`);
     console.log(`🔑 Login: admin / admin123`);
+    console.log(`📁 Bots: ${Object.keys(botManager.bots).length}`);
 });

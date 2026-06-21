@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🛡️ PANEL PROTEC</title>
+    <script src="https://cdn.socket.io/4.5.0/socket.io.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0a0a0a; color: #fff; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #1a1a2e, #16213e); border-bottom: 2px solid #00ff88; padding: 20px; text-align: center; }
+        .header h1 { font-size: 28px; color: #00ff88; }
+        .header p { color: #666; font-size: 14px; margin-top: 5px; }
+        .container { max-width: 1200px; margin: 20px auto; padding: 0 20px; }
+        .login-form { max-width: 400px; margin: 50px auto; background: #1a1a2e; padding: 30px; border-radius: 15px; border: 1px solid #333; }
+        .login-form h2 { text-align: center; color: #00ff88; margin-bottom: 20px; }
+        .login-form input { width: 100%; padding: 12px; margin: 10px 0; background: #0a0a0a; border: 1px solid #333; border-radius: 8px; color: #fff; }
+        .login-form button { width: 100%; padding: 12px; background: #00ff88; color: #0a0a0a; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        .login-form button:hover { background: #00cc77; }
+        .login-error { color: red; text-align: center; margin-top: 10px; display: none; }
+        .dashboard { display: none; }
+        .dashboard .header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+        .dashboard .header-bar h2 { color: #00ff88; }
+        .bot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .bot-card { background: #1a1a2e; border-radius: 15px; padding: 20px; border: 1px solid #333; }
+        .bot-card .status { padding: 5px 15px; border-radius: 20px; font-size: 12px; display: inline-block; }
+        .status-connected { background: #00ff8822; color: #00ff88; border: 1px solid #00ff88; }
+        .status-waiting_qr { background: #ffaa0022; color: #ffaa00; border: 1px solid #ffaa00; }
+        .status-disconnected { background: #ff000022; color: #ff0000; border: 1px solid #ff0000; }
+        .qr-container { text-align: center; padding: 10px; background: #0a0a0a; border-radius: 10px; margin: 10px 0; }
+        .qr-container img { max-width: 150px; }
+        .btn { padding: 8px 16px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        .btn-primary { background: #00ff88; color: #0a0a0a; }
+        .btn-primary:hover { background: #00cc77; }
+        .btn-danger { background: #ff0044; color: #fff; }
+        .btn-danger:hover { background: #cc0033; }
+        .btn-secondary { background: #333; color: #fff; }
+        .btn-secondary:hover { background: #444; }
+        .send-box { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+        .send-box input, .send-box textarea { flex: 1; padding: 8px; background: #0a0a0a; border: 1px solid #333; border-radius: 8px; color: #fff; min-width: 100px; }
+        .add-bot { background: #1a1a2e; border-radius: 15px; padding: 20px; border: 2px dashed #333; text-align: center; cursor: pointer; margin-top: 20px; }
+        .add-bot:hover { border-color: #00ff88; }
+        .add-bot .icon { font-size: 40px; color: #00ff88; }
+        .log-container { background: #0a0a0a; border-radius: 10px; padding: 15px; max-height: 200px; overflow-y: auto; margin-top: 20px; border: 1px solid #222; font-size: 12px; font-family: monospace; }
+        .log-container .log-entry { padding: 2px 0; border-bottom: 1px solid #111; }
+        .log-container .log-entry.green { color: #00ff88; }
+        .log-container .log-entry.red { color: #ff0044; }
+        .log-container .log-entry.yellow { color: #ffaa00; }
+        .log-container .log-entry.blue { color: #00aaff; }
+        .bot-card .bot-actions { display: flex; gap: 5px; margin-top: 10px; flex-wrap: wrap; }
+        @media (max-width: 768px) { .bot-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>🛡️ PANEL PROTEC</h1>
+    <p>Manajemen Bot WhatsApp dengan Proteksi</p>
+</div>
+
+<div class="container">
+    <!-- LOGIN -->
+    <div id="login-section">
+        <div class="login-form">
+            <h2>🔑 Login</h2>
+            <input type="text" id="username" placeholder="Username" value="admin">
+            <input type="password" id="password" placeholder="Password" value="admin123">
+            <button onclick="login()">Masuk</button>
+            <p id="login-error" class="login-error"></p>
+        </div>
+    </div>
+    
+    <!-- DASHBOARD -->
+    <div id="dashboard" class="dashboard">
+        <div class="header-bar">
+            <h2>🤖 Daftar Bot</h2>
+            <div>
+                <span id="user-info" style="color:#00ff88;margin-right:15px;"></span>
+                <button class="btn btn-danger" onclick="logout()">Logout</button>
+            </div>
+        </div>
+        
+        <div id="bots-container" class="bot-grid"></div>
+        
+        <div class="add-bot" onclick="addBot()">
+            <div class="icon">➕</div>
+            <h3>Tambah Bot Baru</h3>
+        </div>
+        
+        <div class="log-container" id="log-container">
+            <div style="color:#666;text-align:center;">Log activity akan muncul di sini</div>
+        </div>
+    </div>
+</div>
+
+<script>
+const socket = io();
+let bots = {};
+
+socket.on('bots', (data) => {
+    data.forEach(b => { bots[b.id] = b; });
+    renderBots();
+});
+
+socket.on('bot_update', (data) => {
+    bots[data.id] = data;
+    renderBots();
+});
+
+socket.on('log', (data) => {
+    addLog(data.message, data.color);
+});
+
+async function login() {
+    const username = document.getElementById('username').value;
+    const password = document.getElementById('password').value;
+    const errorEl = document.getElementById('login-error');
+    errorEl.style.display = 'none';
+    try {
+        const response = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        });
+        const data = await response.json();
+        if (data.success) {
+            document.getElementById('login-section').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'block';
+            document.getElementById('user-info').textContent = `👤 ${username}`;
+            loadBots();
+        } else {
+            errorEl.textContent = '❌ ' + data.error;
+            errorEl.style.display = 'block';
+        }
+    } catch (e) {
+        errorEl.textContent = '❌ Error: ' + e.message;
+        errorEl.style.display = 'block';
+    }
+}
+
+async function logout() {
+    await fetch('/api/logout', { method: 'POST' });
+    location.reload();
+}
+
+async function loadBots() {
+    try {
+        const response = await fetch('/api/bots');
+        const data = await response.json();
+        data.forEach(b => { bots[b.id] = b; });
+        renderBots();
+    } catch (e) {
+        addLog('❌ Error loading bots: ' + e.message, 'red');
+    }
+}
+
+function renderBots() {
+    const container = document.getElementById('bots-container');
+    container.innerHTML = '';
+    Object.values(bots).forEach(bot => {
+        const card = document.createElement('div');
+        card.className = 'bot-card';
+        const statusClass = {
+            connected: 'status-connected',
+            waiting_qr: 'status-waiting_qr',
+            disconnected: 'status-disconnected'
+        }[bot.status] || 'status-disconnected';
+        const statusText = {
+            connected: '● Online',
+            waiting_qr: '⏳ Scan QR',
+            disconnected: '● Offline'
+        }[bot.status] || '● Offline';
+        card.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong>📱 ${bot.id}</strong>
+                <span class="status ${statusClass}">${statusText}</span>
+            </div>
+            ${bot.qr ? `
+                <div class="qr-container">
+                    <img src="${bot.qr}" alt="QR">
+                    <p style="color:#ffaa00;font-size:12px;">Scan dengan WhatsApp</p>
+                </div>
+            ` : ''}
+            <div style="font-size:12px;color:#666;">
+                ${bot.info?.name ? `👤 ${bot.info.name}` : ''}
+                ${bot.info?.device ? ` | 📱 ${bot.info.device}` : ''}
+            </div>
+            ${bot.status === 'connected' ? `
+                <div class="send-box">
+                    <input type="text" id="to-${bot.id}" placeholder="Nomor target" style="flex:1;min-width:100px;">
+                    <input type="text" id="msg-${bot.id}" placeholder="Pesan" style="flex:2;min-width:150px;">
+                    <button class="btn btn-primary" onclick="sendMsg('${bot.id}')">Kirim</button>
+                </div>
+            ` : ''}
+            <div class="bot-actions">
+                ${bot.status === 'disconnected' ? 
+                    `<button class="btn btn-primary" onclick="reconnectBot('${bot.id}')">🔄 Connect</button>` : ''
+                }
+                <button class="btn btn-danger" onclick="deleteBot('${bot.id}')">🗑️ Hapus</button>
+            </div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+async function addBot() {
+    const id = prompt('Masukkan ID bot (contoh: bot1):');
+    if (!id) return;
+    try {
+        await fetch('/api/bots', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id })
+        });
+        await loadBots();
+        addLog(`✅ Bot ${id} added`, 'green');
+    } catch (e) {
+        addLog('❌ Error: ' + e.message, 'red');
+    }
+}
+
+async function deleteBot(id) {
+    if (!confirm(`Hapus bot ${id}?`)) return;
+    try {
+        await fetch(`/api/bots/${id}`, { method: 'DELETE' });
+        delete bots[id];
+        renderBots();
+        addLog(`🗑️ Bot ${id} deleted`, 'red');
+    } catch (e) {
+        addLog('❌ Error: ' + e.message, 'red');
+    }
+}
+
+async function reconnectBot(id) {
+    try {
+        await fetch('/api/bots', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id })
+        });
+        addLog(`🔄 Reconnecting ${id}...`, 'yellow');
+    } catch (e) {
+        addLog('❌ Error: ' + e.message, 'red');
+    }
+}
+
+async function sendMsg(id) {
+    const to = document.getElementById(`to-${id}`).value;
+    const text = document.getElementById(`msg-${id}`).value;
+    if (!to || !text) {
+        addLog('❌ Isi nomor dan pesan!', 'red');
+        return;
+    }
+    try {
+        await fetch(`/api/bots/${id}/send`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ to, text })
+        });
+        addLog(`📤 Sent to ${to}: ${text}`, 'blue');
+        document.getElementById(`msg-${id}`).value = '';
+    } catch (e) {
+        addLog('❌ Error: ' + e.message, 'red');
+    }
+}
+
+function addLog(message, color = 'white') {
+    const container = document.getElementById('log-container');
+    const entry = document.createElement('div');
+    entry.className = `log-entry ${color}`;
+    entry.textContent = message;
+    container.appendChild(entry);
+    container.scrollTop = container.scrollHeight;
+    if (container.children.length > 100) {
+        container.removeChild(container.firstChild);
+    }
+}
+
+// Auto login check
+fetch('/api/bots')
+    .then(res => {
+        if (res.status === 401) { } else {
+            document.getElementById('login-section').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'block';
+            loadBots();
+        }
+    })
+    .catch(() => {});
+</script>
+
+</body>
+</html>
